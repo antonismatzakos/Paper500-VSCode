@@ -41,6 +41,16 @@ class PublicData(unittest.TestCase):
             with self.assertRaises(ValueError):
                 b.normalize(records, 0, 900)
 
+    def test_invalid_prices_and_bounds(self):
+        for value in (True, None, 'nan', 'inf', '0'):
+            row = raw(0)
+            row[3] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                b.normalize([row], 0, 900)
+        for start, end in [(0.0, 900), (0, 900.0), (1, 900), (0, 901), (900, 0)]:
+            with self.subTest(start=start, end=end), self.assertRaises(ValueError):
+                b.normalize([raw(0)], start, end)
+
     def test_venue_and_checksum(self):
         with tempfile.TemporaryDirectory() as path:
             f = Path(path) / 'cache.json'
@@ -87,6 +97,33 @@ class PublicData(unittest.TestCase):
 
 
 class Replay(unittest.TestCase):
+    def test_incomplete_utc_days(self):
+        rows = candles(2)
+        for partial in (rows[16:96], rows[16:112], rows[:-1]):
+            with self.assertRaises(ValueError):
+                b.simulate(partial)
+
+    def test_initial_halt(self):
+        rows = candles()
+        rows[16][2:] = [102, 100, 101]
+        for initial in (449, 450):
+            with patch.object(b, 'CASH', initial):
+                report = b.simulate(rows)
+                self.assertTrue(report['halted'])
+                self.assertEqual(report['trades'], [])
+                self.assertEqual(report['balance'], initial)
+
+    def test_latest_signal_and_entry_bar_stop(self):
+        rows = candles(2)
+        rows[79][2:] = [102, 100, 101]
+        rows[80][3] = 97
+        rows[96 + 80][2:] = [102, 100, 101]
+        trade, = b.simulate(rows)['trades']
+        self.assertEqual(trade['entry_utc'], '2026-12-30 20:00')
+        self.assertEqual(trade['exit_bar_utc'], trade['entry_utc'])
+        self.assertEqual(trade['exit_ref'], 98)
+        self.assertEqual(trade['reason'], 'stop')
+
     def test_reference_parity(self):
         rows = paper.read_report(paper.REPORT)[:672]
         original = paper.run(rows)
@@ -135,6 +172,18 @@ class Replay(unittest.TestCase):
 
 
 class Integration(unittest.TestCase):
+    def test_reject_future_or_oversized_forward_archive(self):
+        from .__main__ import build
+
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            for days, now in [(1, paper.START + 86399), (91, paper.END + paper.DAY)]:
+                b.save(folder / 'forward.json', candles(days))
+                with patch('bitvavo500.__main__.time.time', return_value=now):
+                    with self.assertRaises(ValueError):
+                        build(folder)
+            self.assertFalse((folder / 'summary.json').exists())
+
     def test_isolated_repeated_daily_report(self):
         from .__main__ import build
 
@@ -152,7 +201,13 @@ class Integration(unittest.TestCase):
                 self.assertEqual(once['forward']['last_day_utc'], '2026-12-30')
                 self.assertEqual(once['forward']['trades'], 0)
                 self.assertEqual(once['forward']['balance'], 500)
+                self.assertEqual(once['history']['days'], 60)
+                self.assertEqual(once['history']['last_day_utc'], '2026-12-22')
                 self.assertEqual(once['history']['trades'], 35)
+                self.assertEqual(once['history']['wins'], 7)
+                self.assertAlmostEqual(
+                    once['history']['balance'] - once['history']['net'], 500
+                )
                 self.assertAlmostEqual(
                     once['history']['balance'], 475.4004985, places=5
                 )

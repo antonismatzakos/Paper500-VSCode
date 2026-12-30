@@ -14,9 +14,10 @@ def build(folder, update=False):
     folder.mkdir(parents=True, exist_ok=True)
     state = folder / 'forward.json'
     saved = b.load(state, b.START) if state.exists() else []
-    if len(saved) > 90 * 96 or len(saved) % 96:
+    end = b.cutoff(time.time())
+    if saved and (saved[-1][0] + b.STEP > end or len(saved) % 96):
         raise ValueError('Unexpected forward state')
-    forward = b.extend(saved, b.cutoff(time.time())) if update else saved
+    forward = b.extend(saved, end) if update else saved
     results = {
         label: b.simulate(rows)
         for label, rows in [

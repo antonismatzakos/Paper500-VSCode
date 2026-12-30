@@ -22,9 +22,17 @@ def cutoff(now):
     return max(START, min(END, int(now) // DAY * DAY))
 
 
+def check_bounds(start, end):
+    if type(start) is not int or type(end) is not int or not 0 <= start < end:
+        raise ValueError('Expected increasing integer UTC timestamps in seconds')
+    if start % STEP or end % STEP:
+        raise ValueError('Expected 15-minute boundaries')
+
+
 def normalize(raw, start, end):
-    if not isinstance(raw, list) or start % STEP or end % STEP:
-        raise ValueError('Invalid response or time bounds')
+    check_bounds(start, end)
+    if not isinstance(raw, list):
+        raise ValueError('Invalid response')
     rows = []
     for r in raw:
         if (
@@ -36,6 +44,8 @@ def normalize(raw, start, end):
             raise ValueError('Malformed or misaligned candle')
         t = r[0] // 1000
         if start <= t < end:
+            if any(type(x) not in (str, int, float) for x in r[1:5]):
+                raise ValueError('Invalid OHLC price')
             rows.append([t, *map(float, r[1:5])])
     rows.sort(key=lambda x: x[0])
     paper.check(rows)
@@ -57,6 +67,7 @@ def page(start, end):
 
 
 def download(start, end):
+    check_bounds(start, end)
     rows = []
     while start < end:
         stop = min(end, start + 1440 * STEP)

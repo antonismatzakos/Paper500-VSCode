@@ -4,20 +4,14 @@
     {
       "label": "Paper 500 - Tests",
       "type": "process",
-      "command": "python3",
+      "command": "${workspaceFolder}/.venv/bin/python",
       "args": [
         "-m",
         "unittest",
         "-v"
       ],
       "windows": {
-        "command": "py",
-        "args": [
-          "-3",
-          "-m",
-          "unittest",
-          "-v"
-        ]
+        "command": "${workspaceFolder}/.venv/Scripts/python.exe"
       },
       "options": {
         "cwd": "${workspaceFolder}"
@@ -27,16 +21,25 @@
     {
       "label": "Paper 500 - Offline",
       "type": "process",
-      "command": "python3",
+      "command": "${workspaceFolder}/.venv/bin/python",
       "args": [
         "local_run.py"
       ],
       "windows": {
-        "command": "py",
-        "args": [
-          "-3",
-          "local_run.py"
-        ]
+        "command": "${workspaceFolder}/.venv/Scripts/python.exe"
+      },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Paper 500 - Bitvavo Offline",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["-m", "bitvavo500"],
+      "windows": {
+        "command": "${workspaceFolder}/.venv/Scripts/python.exe"
       },
       "options": {
         "cwd": "${workspaceFolder}"
