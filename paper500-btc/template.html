@@ -1,0 +1,77 @@
+<!doctype html><html lang="el"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paper 500 · BTC/EUR</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172944;background:#f3f5f8;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1130px;margin:auto;padding:26px 26px 50px}
+header,.row,.keys{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{margin-bottom:20px}strong{font-weight:680}.brand{font-size:21px;letter-spacing:-.8px;font-weight:800}.brand span{color:#087976}small,.sub,footer{font-size:13px;color:#516581}.tag{border-radius:24px;padding:6px 12px;color:#00665d;background:#d6f1e9;font-weight:650;font-size:13px}
+.hero{background:#102944;color:white;border-radius:20px;padding:26px 30px}.hero small{color:#c3d4e5}.hero h1{font-size:42px;letter-spacing:-1px;margin:2px 0}.hero .r{min-width:28%}
+progress{display:block;width:100%;margin:12px 0 7px;appearance:none;height:6px;border:none;border-radius:8px;background:#38516d}progress::-webkit-progress-bar{background:#38516d;border-radius:8px}progress::-webkit-progress-value{background:#6dddc4;border-radius:8px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0 26px}
+section,.metric,details{background:#fff;border:1px solid #dfe6ee;border-radius:15px;padding:20px 24px}.metric{padding:14px 18px}.metric b{display:block;font-size:22px;margin-top:3px}
+section{margin-top:14px}h2{font-size:19px;margin:0 0 3px;letter-spacing:-.35px}.keys{justify-content:flex-start;font-size:13px;gap:18px;margin:16px 0 3px}.keys span:before{content:'';display:inline-block;width:11px;height:4px;border-radius:3px;margin:0 6px 3px 0;background:var(--col)}
+button{cursor:pointer;background:white;font:inherit;color:#253d5b;border:1px solid #ced8e2;border-radius:8px;padding:5px 10px;font-size:13px}button[aria-pressed=true]{background:#e2f5ef;color:#00675c;border-color:#78cdbd}
+#graph{position:relative}svg{display:block;width:100%;height:265px;overflow:visible}#tip{position:absolute;display:none;pointer-events:none;background:#142b45;color:white;padding:10px 12px;border-radius:9px;font-size:12px;top:10px}
+.note{border-radius:9px;padding:12px 15px;background:#f1f5fa;color:#344d69;font-size:14px;margin-top:10px}
+.scroll{overflow:auto}table{width:100%;white-space:nowrap;border-collapse:collapse;font-size:14px;margin-top:10px}td,th{text-align:right;border-bottom:1px solid #edf1f6;padding:10px 8px}td:first-child,th:first-child{text-align:left;padding-left:0}th{font-size:12px;color:#566b83;font-weight:600}.up{color:#047565}.down{color:#b13f33}
+details,footer{margin-top:16px}summary{cursor:pointer;font-weight:600}li{margin:7px 0}a{color:#087269}
+@media(max-width:680px){main{padding:14px}.grid{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}.metric{padding:10px}.hero,section,details{padding:16px}.hero .r{width:100%}.hero h1{font-size:34px}.keys{gap:10px;font-size:12px}.metric b{font-size:19px}small{font-size:12px}svg{height:230px}}
+</style>
+<main>
+<header><div class="brand">Paper <span>500</span> &nbsp; <small>BTC / EUR &nbsp; · &nbsp; Kraken</small></div><div class="tag">Μόνο προσομοίωση</div></header>
+<div class="hero row"><div><small>Καθαρό υπόλοιπο πειράματος</small><h1 id="bal">500,00 €</h1><small id="status">Αρχικό κεφάλαιο 500 €</small></div><div class="r"><strong id="days"></strong><progress id="progress" max="90" value="0"></progress><small>30 Δεκ 2026 – 29 Μαρ 2027 &nbsp; · &nbsp; UTC</small></div></div>
+<div class="grid" id="metrics"></div>
+<section>
+<div class="row"><div><h2 id="charttitle"></h2><div class="sub" id="subtitle"></div></div><div><button id="s" aria-pressed="true">Στρατηγική</button> <button id="b" aria-pressed="true">Buy &amp; hold</button></div></div>
+<div class="keys"><span style="--col:#078675">Στρατηγική</span><span style="--col:#5b69c9">Buy &amp; hold</span><span style="--col:#8b9caf">Μετρητά 500 €</span></div>
+<div id="graph"><svg id="plot" role="img" aria-label="Αξία χαρτοφυλακίου σε ευρώ ανά δεκαπέντε λεπτά"></svg><div id="tip"></div></div>
+<div class="note" id="insight"></div></section>
+<section><div class="row"><h2 id="logtitle"></h2><button id="download">Εξαγωγή CSV ↓</button></div>
+<div class="scroll"><table><thead><tr><th>Είσοδος UTC</th><th>Έξοδος UTC</th><th>Αιτία</th><th>Προ κόστους</th><th>Κόστος</th><th>Καθαρά</th><th>Υπόλοιπο</th></tr></thead><tbody id="ledger"></tbody></table></div>
+</section>
+<details><summary>Κανόνες, κόστη και περιορισμοί</summary>
+<ul><li>Κάθε ημέρα UTC παρακολουθούμε το υψηλό των πρώτων τεσσάρων ωρών. Αν ένα 15λεπτο κλείσει πάνω από αυτό το υψηλό έως τις 20:00 UTC, προσομοιώνουμε αγορά στο επόμενο άνοιγμα. Επιτρέπεται μία είσοδος την ημέρα.</li>
+<li>Μέγεθος θέσης περίπου 68,46 € μαζί με τα έξοδα εισόδου. Δεν υπάρχει μόχλευση. Έξοδος σε πτώση 2% από το άνοιγμα εισόδου ή στις 23:45 UTC. Αν η αγορά ανοίξει χαμηλότερα από το όριο, χρησιμοποιούμε τη χαμηλότερη τιμή. Η ώρα εξόδου δείχνει την αρχή του 15λέπτου.</li>
+<li>Υποθέτουμε προμήθεια 0,80% και επιβάρυνση τιμής 0,05% σε κάθε πλευρά. Η ζημιά μπορεί να υπερβεί τα 2,50 € σε απότομο κενό τιμής. Αν το υπόλοιπο κλείσει στα 450 € ή χαμηλότερα, σταματούν οι νέες είσοδοι.</li>
+<li>Το buy &amp; hold χρησιμοποιεί και τα 500 € από τις 04:15 UTC της πρώτης ημέρας. Έχει πολύ μεγαλύτερη έκθεση. Οι καμπύλες αφαιρούν και τα εκτιμώμενα έξοδα πώλησης. Η μέγιστη υποχώρηση μετριέται στα κλεισίματα των 15λέπτων.</li>
+<li>Η δοκιμή 23–29 Δεκεμβρίου δεν συνυπολογίζεται στο 90ήμερο. Η προσομοίωση βασίζεται σε ολοκληρωμένες ημέρες. Δεν χρησιμοποιεί βιβλίο εντολών ή πραγματικές εκτελέσεις. Δεν συνδέεται με λογαριασμό.</li></ul></details>
+<footer>Πηγές &nbsp; <a href="https://docs.kraken.com/exchange/guides/general/historical-data">Kraken OHLC</a> &nbsp; · &nbsp; <a href="https://www.kraken.com/pro/fees">Kraken Pro</a> &nbsp; · &nbsp; Οι αποδόσεις αφορούν μόνο την προσομοίωση.</footer>
+<noscript>Άνοιξε το τοπικό αρχείο σε browser με JavaScript για το γράφημα.</noscript>
+</main>
+<!-- sha256 %%HASH%% -->
+<script id="bars" type="application/json">%%BARS%%</script>
+<script>
+const data=%%DATA%%,info=data.info,demo=!info.days,lookup=id=>document.getElementById(id);
+const money=(n,signed=false)=>(signed&&n>0?'+':'')+n.toLocaleString('el-GR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+function dt(t){const d=new Date(t*1000);return d.toISOString().slice(5,10).split('-').reverse().join('/')+' '+d.toISOString().slice(11,16)}
+lookup('bal').textContent=money(info.balance);
+lookup('days').textContent=info.days+' / 90 ημέρες';
+lookup('progress').value=info.days;
+lookup('status').textContent=demo?'Αναμονή για την πρώτη πλήρη ημέρα UTC':(info.halted?'Παύση νέων θέσεων · ':'')+'Έως '+info.last_day_utc+' · '+info.trades+' συναλλαγές';
+let pairs=[['Καθαρό αποτέλεσμα',money(info.net,true)],['Συνολικό κόστος',money(info.cost)],['Μέγιστη υποχώρηση',info.max_drawdown_pct.toFixed(2).replace('.',',')+'%'],['Διαφορά από BTC',money(info.vs_hold,true)]];
+lookup('metrics').innerHTML=pairs.map(([k,v])=>'<div class="metric"><small>'+k+'</small><b>'+v+'</b></div>').join('');
+lookup('charttitle').textContent=demo?'Δοκιμή σε ιστορικά δεδομένα':'Πορεία του πειράματος';
+lookup('subtitle').textContent=demo?'23–29 Δεκ 2026 · Εκτός του 90ημέρου':'Αποτίμηση ανά 15 λεπτά σε ευρώ';
+lookup('insight').textContent='Προ κόστους '+money(demo?data.demo_gross:info.gross,true)+'  ·  Κόστος '+money(demo?data.demo_cost:info.cost)+'  ·  Καθαρά '+money(demo?data.demo_net:info.net,true)+'  ·  Buy & hold '+money((demo?data.demo_hold:info.hold)-500,true);
+lookup('logtitle').textContent=demo?'Συναλλαγές δοκιμής':'Ημερολόγιο συναλλαγών';
+lookup('ledger').innerHTML=data.trades.slice().reverse().map(t=>'<tr><td>'+t.entry_utc+'</td><td>'+t.exit_bar_utc.slice(11)+'</td><td>'+(t.reason==='stop'?'Όριο ζημιάς':'Τέλος ημέρας')+'</td><td>'+money(t.gross,true)+'</td><td>'+money(t.cost)+'</td><td class="'+(t.net>=0?'up':'down')+'">'+money(t.net,true)+'</td><td>'+money(t.balance)+'</td></tr>').join('')||'<tr><td colspan="7">Χωρίς συναλλαγές</td></tr>';
+lookup('download').onclick=()=>{let cols=Object.keys(data.trades[0]||{}),csv=[cols,...data.trades.map(t=>cols.map(c=>t[c]))].map(r=>r.join(',')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=demo?'control.csv':'trades.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+lookup('download').disabled=!data.trades.length;
+const plot=lookup('plot'),tip=lookup('tip'),series=data.curve,show=[false,true,true];
+function draw(){
+ let w=plot.clientWidth,h=plot.clientHeight,L=53,R=w-10,T=17,B=h-30,n=series.length;
+ let values=[500];for(let i of [1,2])if(show[i])values.push(...series.map(p=>p[i]));
+ let a=Math.min(...values),z=Math.max(...values),pad=Math.max(.5,(z-a)*.09);a-=pad;z+=pad;
+ const X=i=>L+(R-L)*i/(n-1),Y=v=>T+(B-T)*(z-v)/(z-a);
+ let svg='',ticks=w>520?6:3;
+ for(let i=0;i<5;i++){let v=a+(z-a)*i/4,y=Y(v);svg+='<path stroke="#e4ebf3" d="M'+L+' '+y+'H'+R+'"/><text x="1" y="'+(y+4)+'" fill="#546b86" font-size="11">'+v.toFixed(z-a<5?2:1).replace('.',',')+'</text>'}
+ for(let i=0;i<=ticks;i++){let j=Math.round((n-1)*i/ticks);svg+='<text x="'+X(j)+'" y="'+(B+22)+'" fill="#536782" font-size="11" text-anchor="'+(i===ticks?'end':i===0?'start':'middle')+'">'+dt(series[j][0]).slice(info.days===1?6:0,info.days===1?11:5)+'</text>'}
+ svg+='<path stroke="#8b9caf" stroke-dasharray="5 4" d="M'+L+' '+Y(500)+'H'+R+'"/>';
+ for(let k of [2,1])if(show[k]){
+ let col=k===1?'#078675':'#5b69c9';
+ svg+='<polyline stroke="'+col+'" fill="none" stroke-width="'+(k===1?2.3:1.55)+'" points="'+series.map((p,j)=>X(j).toFixed(2)+','+Y(p[k]).toFixed(2)).join(' ')+'"/>'}
+ plot.innerHTML=svg+'<path id="cursor" stroke="#71839a" stroke-dasharray="3 3"/>';
+ plot.onpointermove=e=>{let j=Math.max(0,Math.min(n-1,Math.round((e.clientX-plot.getBoundingClientRect().left-L)/(R-L)*(n-1)))),p=series[j];lookup('cursor').setAttribute('d','M'+X(j)+' '+T+'V'+B);tip.style.display='block';tip.style.left=Math.max(0,Math.min(w-170,X(j)+10))+'px';tip.innerHTML=dt(p[0])+' UTC<br>Στρατηγική '+money(p[1])+'<br>BTC '+money(p[2])};
+ plot.onpointerleave=()=>{tip.style.display='none';lookup('cursor').setAttribute('d','')};
+}
+['s','b'].forEach((id,j)=>lookup(id).onclick=()=>{show[j+1]=!show[j+1];lookup(id).setAttribute('aria-pressed',String(show[j+1]));draw()});window.onresize=draw;draw();
+</script></html>
