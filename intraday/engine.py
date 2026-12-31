@@ -4,8 +4,9 @@ import math
 from gpt500.engine import BUY, SELL
 from paper import CASH, DAY, utc
 
-RISK, MAX_STAKE, DAILY_LOSS, MAX_TRADES = 2.50, 100., 5., 3
-MIN_RR = 1.5
+RISK, MAX_STAKE, DAILY_LOSS, MAX_TRADES = 2.50, 100., 5., 5
+PROFILE = 'Balanced+'
+MIN_RR, FULL_RR = 1.15, 1.50
 FLAT = DAY-900
 
 
@@ -20,9 +21,41 @@ def plan(entry, stop, target, cash, risk=RISK):
         raise ValueError('Expected positive stop < entry < target')
     loss = 1-stop*SELL/(entry*BUY)
     gain = target*SELL/(entry*BUY)-1
-    stake = min(cash, MAX_STAKE, risk/loss)
-    return dict(entry=entry, stop=stop, target=target, stake=stake,
+    # Smaller exposure for early entries, also when a gap worsens the ratio.
+    reduced = gain/loss < FULL_RR
+    scale = .5 if reduced else 1.
+    stake = min(cash, MAX_STAKE*scale, min(risk, RISK*scale)/loss)
+    return dict(entry=entry, stop=stop, target=target, stake=stake, reduced=reduced,
                 loss=stake*loss, gain=stake*gain, rr=gain/loss, breakeven=entry*BUY/SELL)
+
+
+def reference(frames, ask):
+    """Illustrative long idea for GPT to assess. No order placement or automatic BUY."""
+    fast = frames['2']
+    bars = fast['bars']
+    last, prev = bars[-1], bars[-2]
+    base = min(r[3] for r in bars[-5:])
+    stop = min(base - .25 * fast['atr14'], ask - fast['atr14'])
+    cap = ask + 2 * frames['60']['atr14']
+    levels = sorted({min(cap, frames[k]['resistance']) for k in ('15', '60')
+                     if frames[k]['resistance'] > ask})
+    target = next((p for p in levels if p >= ask*(1+MIN_RR)*BUY/SELL - MIN_RR*stop),
+                  max(levels, default=0))
+    rising = last[4] > max(last[1], prev[4])
+    if rising and last[4] > max(r[2] for r in bars[-6:-1]):
+        setup = 'breakout'
+    elif rising and last[3] < min(r[3] for r in bars[-6:-1]) < last[4]:
+        setup = 'reversal'
+    elif rising and prev[4] <= fast['vwap20'] < last[4]:
+        setup = 'reclaim'
+    elif rising and frames['60']['trend'] == 'up' and last[3] <= fast['ema9'] <= last[4]:
+        setup = 'pullback'
+    else:
+        setup = None
+    if not 0 < stop < ask < target:
+        return dict(setup=setup, plan=None, eligible=False)
+    p = plan(ask, stop, target, CASH)
+    return dict(setup=setup, plan=p, eligible=bool(setup and p['rr'] >= MIN_RR))
 
 
 def limits(state, t):
@@ -96,6 +129,13 @@ def advance(state, rows, end):
                 except ValueError as exc:
                     state['events'].append(dict(at=t, reason=str(exc)))
                     return
+                # Never enlarge a confirmed order if the next open improves its ratio.
+                if 'plan' in order and pos['stake'] > order['plan']['stake']:
+                    factor = order['plan']['stake']/pos['stake']
+                    pos['stake'] = order['plan']['stake']
+                    pos['loss'] *= factor
+                    pos['gain'] *= factor
+                    pos['reduced'] = order['plan']['reduced'] or pos['reduced']
                 pos.update(entry_at=t, next=t)
                 state['position'] = pos
             else:

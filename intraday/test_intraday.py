@@ -124,7 +124,7 @@ class PositionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 e.guard(self.s, 60, price, stop, target)
         self.assertLessEqual(e.guard(self.s, 60, 100, 96, 110)['loss'], 2.50)
-        for nets in ([-5], [1,1,1]):
+        for nets in ([-5], [1]*e.MAX_TRADES):
             self.s['trades'] = [dict(exit_at=60,net=n) for n in nets]
             with self.assertRaises(ValueError):
                 e.guard(self.s, 120, 100, 99, 104)
@@ -179,3 +179,57 @@ class ModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             cli.codex({})
         self.assertEqual(run.call_count, 1)
+
+
+class BalancedTests(unittest.TestCase):
+    def test_partial_size_and_floor(self):
+        for target in [102.3, 102.4]:
+            with self.assertRaises(ValueError):
+                e.guard(e.initial(), 60, 100, 99, target)
+        p = e.guard(e.initial(), 60, 100, 99, 102.6)
+        self.assertTrue(p['reduced'])
+        self.assertEqual(p['stake'], 50)
+        self.assertLessEqual(p['loss'], 1.25)
+        self.assertEqual(e.guard(e.initial(),60,100,99,104)['stake'], 100)
+        self.assertLessEqual(e.guard(e.initial(),60,100,96,106)['loss'], 1.25)
+
+    def test_favorable_gap_does_not_increase_order(self):
+        state = e.initial()
+        item = e.decide(state, SNAP, dict(answer(),target=102.6), 3)
+        self.assertEqual(item['plan']['stake'], 50)
+        e.advance(state, [[60,99.5,100,99.2,100,1]], 120)
+        self.assertEqual(state['position']['stake'], 50)
+        self.assertAlmostEqual(state['position']['gain'],50*(102.6*e.SELL/(99.5*e.BUY)-1))
+
+    def test_adverse_gap_can_cut_stake(self):
+        state = e.initial()
+        e.decide(state, SNAP, answer(), 3)
+        e.advance(state, [[60,100.55,101,100,100,1]], 120)
+        self.assertEqual(state['position']['stake'], 50)
+
+    def test_watch_never_places_an_order(self):
+        r = bars(60)
+        r[-1][2:5] = [102,99.8,102]
+        frames = {'2': m.study(r), '15': {'resistance':102},
+                  '60': {'resistance':110, 'atr14':4, 'trend':'up'}}
+        watch = e.reference(frames,102)
+        self.assertEqual(watch['setup'],'breakout')
+        self.assertEqual(watch['plan']['target'],110)
+        self.assertTrue(watch['eligible'])
+        self.assertNotIn('action', watch)
+        frames['60']['atr14'] = 1
+        self.assertFalse(e.reference(frames,102)['eligible'])
+        self.assertIsNone(e.reference(frames,111)['plan'])
+
+    def test_native_intervals_and_closed_minutes(self):
+        def fake(n, cutoff, size):
+            self.assertEqual(size, 200 if n == 1 else 100)
+            end = cutoff//(n*60)*n*60
+            return [[end-(size-i)*n*60,100,101,99,100,n] for i in range(size)]
+        with patch.object(m,'get', return_value={}), patch.object(m,'micro',return_value={}), \
+             patch.object(m,'fetch_bars',side_effect=fake), patch('time.time',return_value=2000010):
+            snap, rows = m.snapshot()
+        self.assertEqual(len(rows),200)
+        for k,f in snap['frames'].items():
+            step = int(k)*60
+            self.assertEqual(f['bars'][-1][0]+step, snap['cutoff']//step*step)

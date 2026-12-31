@@ -132,9 +132,9 @@ def micro(book, trades, now):
 
 def snapshot():
     cutoff = int(time.time()) // 120 * 120
-    with ThreadPoolExecutor(5) as pool:
-        mins = pool.submit(fetch_bars, 1, cutoff, 1440)
-        slow = {n: pool.submit(fetch_bars, n, cutoff, 100) for n in (60, 240)}
+    with ThreadPoolExecutor(7) as pool:
+        mins = pool.submit(fetch_bars, 1, cutoff, 200)
+        slow = {n: pool.submit(fetch_bars, n, cutoff, 100) for n in (5, 15, 60, 240)}
         book = pool.submit(get, 'book?depth=10')
         ticks = pool.submit(get, 'trades?limit=100')
         rows, depth, trades = mins.result(), book.result(), ticks.result()
@@ -144,4 +144,4 @@ def snapshot():
         raise ValueError('New interval during collection')
     return dict(cutoff=cutoff, observed=now, micro=micro(depth, trades, now),
                 frames={str(k): study(v) for k, v in series.items()},
-                digest=digest([rows, series[60], series[240], depth, trades])), rows
+                digest=digest([list(series.values()), depth, trades])), rows
